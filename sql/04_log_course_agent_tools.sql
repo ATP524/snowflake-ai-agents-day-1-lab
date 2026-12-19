@@ -1,9 +1,10 @@
--- Replace COURSE_WAREHOUSE and every STUDENT_YOUR_NAME before running.
+-- Replace COURSE_WAREHOUSE and every ATP524 before running.
 -- Keep COURSE_TOOL_DEMO as the target, or replace it with your lab agent's name.
-USE ROLE ALL_USERS_ROLE;
-USE WAREHOUSE COURSE_WAREHOUSE;
+USE ROLE AI_AGENTS_ATP524;
+USE SECONDARY ROLES ALL_USERS_ROLE;
+USE WAREHOUSE compute_wh;
 USE DATABASE BOOTCAMP;
-USE SCHEMA STUDENT_YOUR_NAME;
+USE SCHEMA ATP524_PRIVATE; --also did it for ATP524
 
 CREATE TABLE IF NOT EXISTS COURSE_AGENT_SPAN_LOG (
     agent_name VARCHAR NOT NULL,
@@ -17,6 +18,8 @@ CREATE TABLE IF NOT EXISTS COURSE_AGENT_SPAN_LOG (
 
 -- Capture every observed span rather than dropping unfamiliar tool span names.
 -- No prompt text, tool arguments, tool results, or raw event payloads are copied.
+-- TODO: 'BOOTCAMP.ATP524_PRIVATE.BLOGGING_AGENT_FOR_ANNA
+-- Also did it for BOOTCAMP.ATP524.BLOGGING_AGENT_ATP
 CREATE OR REPLACE PROCEDURE LOG_COURSE_AGENT_TOOL_CALLS(TARGET_TRACE_ID VARCHAR)
 RETURNS VARIANT
 LANGUAGE SQL
@@ -31,16 +34,16 @@ BEGIN
             'Provide the exact trace ID of a completed lab turn.');
     END IF;
 
-    MERGE INTO BOOTCAMP.STUDENT_YOUR_NAME.COURSE_AGENT_SPAN_LOG AS dst
+    MERGE INTO BOOTCAMP.ATP524_PRIVATE.COURSE_AGENT_SPAN_LOG AS dst
     USING (
-        SELECT 'BOOTCAMP.STUDENT_YOUR_NAME.COURSE_TOOL_DEMO' AS agent_name,
+        SELECT 'BOOTCAMP.ATP524_PRIVATE.BLOGGING_AGENT_FOR_ANNA' AS agent_name,
                e.trace:trace_id::VARCHAR AS trace_id,
                e.trace:span_id::VARCHAR AS span_id,
                e.record:name::VARCHAR AS span_name,
                e.start_timestamp AS started_at_utc,
                e.timestamp AS finished_at_utc
         FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS(
-            'BOOTCAMP', 'STUDENT_YOUR_NAME', 'COURSE_TOOL_DEMO', 'CORTEX AGENT'
+            'BOOTCAMP', 'ATP524_PRIVATE', 'BLOGGING_AGENT_FOR_ANNA', 'CORTEX AGENT'
         )) AS e
         WHERE e.record_type = 'SPAN'
           AND e.trace:trace_id::VARCHAR = TRIM(:TARGET_TRACE_ID)
@@ -75,7 +78,7 @@ SELECT
     MAX(e.timestamp) AS finished_at_utc,
     COUNT(*) AS span_count
 FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS(
-    'BOOTCAMP', 'STUDENT_YOUR_NAME', 'COURSE_TOOL_DEMO', 'CORTEX AGENT'
+    'BOOTCAMP', 'ATP524_PRIVATE', 'BLOGGING_AGENT_FOR_ANNA', 'CORTEX AGENT'
 )) AS e
 WHERE e.record_type = 'SPAN'
   AND e.trace:trace_id::VARCHAR IS NOT NULL
@@ -85,11 +88,15 @@ ORDER BY finished_at_utc DESC;
 -- Substitute an observed trace ID. A sequential repeat should insert zero rows
 -- unless more spans have appeared for the same trace since the first call.
 -- CALL LOG_COURSE_AGENT_TOOL_CALLS('<trace_id>');
--- CALL LOG_COURSE_AGENT_TOOL_CALLS('<trace_id>');
+CALL LOG_COURSE_AGENT_TOOL_CALLS('01c8caaad37f9806d58f69e9b26777cc'); --ATP524 BLOGGING_AGENT_ATP
+CALL LOG_COURSE_AGENT_TOOL_CALLS('8a826c4b2fcccd90d0e0633f8c1deacc'); --ATP_PRIVATE BLOGGING_AGENT_FOR_ATP
+
 
 -- This is a span timeline, not a count of tool calls. Cross-check tool spans
 -- against Observability before using the log to score routing.
--- SELECT span_name, span_id, started_at_utc, finished_at_utc
--- FROM COURSE_AGENT_SPAN_LOG
--- WHERE trace_id = '<trace_id>'
--- ORDER BY started_at_utc, finished_at_utc, span_id;
+SELECT span_name, span_id, started_at_utc, finished_at_utc
+FROM COURSE_AGENT_SPAN_LOG
+--WHERE trace_id = '01c8caaad37f9806d58f69e9b26777cc' --ATP524 BLOGGING_AGENT_ATP
+WHERE trace_id = '8a826c4b2fcccd90d0e0633f8c1deacc' --ATP_PRIVATE BLOGGING_AGENT_FOR_ATP
+ORDER BY started_at_utc, finished_at_utc, span_id;
+

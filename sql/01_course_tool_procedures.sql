@@ -1,9 +1,11 @@
 -- Use the schema containing your Day 2 SEARCH_CORPUS table.
 -- Replace COURSE_WAREHOUSE and every STUDENT_YOUR_NAME before running.
-USE ROLE ALL_USERS_ROLE;        -- Or use your assigned boot camp role.
-USE WAREHOUSE COURSE_WAREHOUSE;
+--USE ROLE ALL_USERS_ROLE;
+--USE SECONDARY ROLES AI_AGENTS_ATP524;
+USE ROLE AI_AGENTS_ATP524;
+USE WAREHOUSE compute_wh;
 USE DATABASE BOOTCAMP;
-USE SCHEMA STUDENT_YOUR_NAME;
+USE SCHEMA ATP524_PRIVATE;
 
 -- Each procedure returns one VARIANT object, not a table. The exercise
 -- changes the descriptions in Snowsight, not these implementations.
@@ -31,7 +33,7 @@ BEGIN
         INTO :matches
     FROM (
         SELECT c.source_id, c.citation, c.page_number, c.search_text
-        FROM BOOTCAMP.STUDENT_YOUR_NAME.SEARCH_CORPUS AS c
+        FROM BOOTCAMP.ATP524.SEARCH_CORPUS AS c
         WHERE c.source_type = 'slide'
           AND c.lesson_slug = TRIM(:LESSON_SLUG)
           AND c.page_number = :PAGE_NUMBER
@@ -68,7 +70,7 @@ BEGIN
         INTO :matches
     FROM (
         SELECT c.source_id, c.citation, c.start_seconds, c.end_seconds, c.search_text
-        FROM BOOTCAMP.STUDENT_YOUR_NAME.SEARCH_CORPUS AS c
+        FROM BOOTCAMP.ATP524.SEARCH_CORPUS AS c
         WHERE c.source_type = 'transcript'
           AND c.lesson_slug = TRIM(:LESSON_SLUG)
           AND :AT_SECONDS BETWEEN c.start_seconds AND c.end_seconds
@@ -103,7 +105,7 @@ BEGIN
         'excerpt', LEFT(c.search_text, 1500)
     ))
         INTO :matches
-    FROM BOOTCAMP.STUDENT_YOUR_NAME.SEARCH_CORPUS AS c
+    FROM BOOTCAMP.ATP524.SEARCH_CORPUS AS c
     WHERE c.source_id = TRIM(:SOURCE_ID);
 
     RETURN OBJECT_CONSTRUCT('status', IFF(ARRAY_SIZE(matches) = 0, 'not_found', 'ok'),
@@ -115,6 +117,7 @@ $$;
 CALL LOOKUP_COURSE_SLIDE('unstructureddatamodelingonsnowflakeday1lecture-nov26', 15);
 CALL LOOKUP_COURSE_TRANSCRIPT('unstructureddatamodelingonsnowflakeday1lecture-nov26', 1080);
 -- Optional positive source test: copy a source_id from either successful call.
--- CALL LOOKUP_COURSE_SOURCE('<source_id from a previous result>');
+CALL LOOKUP_COURSE_SOURCE('unstructureddatamodelingonsnowflakeday1lecture-nov26:t0014');
+--'unstructureddatamodelingonsnowflakeday1lecture-nov26:t0014'
 CALL LOOKUP_COURSE_SOURCE('not-a-course-source');  -- not_found, matches: []
 CALL LOOKUP_COURSE_SLIDE('unstructureddatamodelingonsnowflakeday1lecture-nov26', 0);  -- invalid_input
